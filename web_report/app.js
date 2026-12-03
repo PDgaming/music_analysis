@@ -17,7 +17,7 @@
   };
   const fmtNum = (n) => new Intl.NumberFormat().format(n || 0);
   const pct = (s) => `${((s || 0) * 100).toFixed(1)}%`;
-  const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const maxShare = (items) => Math.max(...(items || []).map(i => i.share || 0), 0.0001);
 
   document.getElementById('period').textContent = period.label || 'all time';
@@ -49,7 +49,7 @@
         <div class="rank-main">
           <div class="rank-name" title="${esc(nameFn(item))}">${esc(nameFn(item))}</div>
           <div class="rank-sub" title="${esc(subFn(item))}">${esc(subFn(item))}</div>
-          <div class="share-bar"><div class="share-fill" style="width:${((item.share || 0) / max) * 100}%"></div></div>
+          <div class="share-bar"><div class="share-fill" style="width:${((item.share||0)/max)*100}%"></div></div>
         </div>
         <div class="rank-meta">
           <div class="rank-time">${fmtDuration(item.duration_seconds)}</div>
@@ -65,7 +65,7 @@
 
   const patternItems = [
     { label: 'Busiest day', value: p.busiest_day ? p.busiest_day.day : 'No data', detail: p.busiest_day ? fmtDuration(p.busiest_day.duration_seconds) : '—' },
-    { label: 'Peak hour', value: p.busiest_hour ? `${String(p.busiest_hour.hour).padStart(2, '0')}:00` : 'No data', detail: p.busiest_hour ? fmtDuration(p.busiest_hour.duration_seconds) : '—' },
+    { label: 'Peak hour', value: p.busiest_hour ? `${String(p.busiest_hour.hour).padStart(2,'0')}:00` : 'No data', detail: p.busiest_hour ? fmtDuration(p.busiest_hour.duration_seconds) : '—' },
     { label: 'Top weekday', value: p.busiest_weekday ? p.busiest_weekday.weekday : 'No data', detail: p.busiest_weekday ? fmtDuration(p.busiest_weekday.duration_seconds) : '—' },
     { label: 'Longest streak', value: `${fmtNum(p.longest_streak_days || 0)} days`, detail: 'consecutive listening days' },
   ];
@@ -81,8 +81,8 @@
   const maxHour = Math.max(...hours, 1);
   document.getElementById('hour-chart').innerHTML = hours.map((sec, hour) => {
     const height = Math.max(3, (sec / maxHour) * 100);
-    const tick = hour % 6 === 0 ? String(hour).padStart(2, '0') : '';
-    return `<div class="hour-col" title="${String(hour).padStart(2, '0')}:00 — ${fmtDuration(sec)}">
+    const tick = hour % 6 === 0 ? String(hour).padStart(2,'0') : '';
+    return `<div class="hour-col" title="${String(hour).padStart(2,'0')}:00 — ${fmtDuration(sec)}">
       <div class="hour-bar-wrap"><div class="hour-bar" style="height:${height}%"></div></div>
       <div class="hour-tick">${tick}</div>
     </div>`;
@@ -92,8 +92,8 @@
   const maxWd = Math.max(...weekdays.map(d => d.duration_seconds || 0), 1);
   document.getElementById('weekday-chart').innerHTML = weekdays.map(d => `
     <div class="week-row">
-      <div class="week-name">${esc(d.weekday.slice(0, 3))}</div>
-      <div class="week-track"><div class="week-fill" style="width:${((d.duration_seconds || 0) / maxWd) * 100}%"></div></div>
+      <div class="week-name">${esc(d.weekday.slice(0,3))}</div>
+      <div class="week-track"><div class="week-fill" style="width:${((d.duration_seconds||0)/maxWd)*100}%"></div></div>
       <div class="week-val">${fmtDuration(d.duration_seconds || 0)}</div>
     </div>
   `).join('');
