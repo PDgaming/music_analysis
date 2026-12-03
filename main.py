@@ -1,84 +1,60 @@
-from aw_data import AW_Data
-from mpd_data import MPD_Data
-from collections import defaultdict
+from __future__ import annotations
 
-
-BUCKET_ID = "aw-watcher-music_archlinux"
+from analytics import build_library_index, compute_recap, match_events
+from aw_data import AWData
+from config import (
+    BUCKET_ID,
+    END_DATE,
+    GENERATE_WEB_REPORT,
+    MIN_PLAY_SECONDS,
+    MPD_HOST,
+    MPD_PORT,
+    PERIOD,
+    START_DATE,
+    TOP_N,
+    TZ,
+    WEB_REPORT_DIR,
+    resolve_time_range,
+)
+from mpd_data import MPDData
+from report import ReportRenderer
+from web_report import WebReportRenderer
 
 
 class MusicRecap:
-    def __init__(self):
-        self.awClient = AW_Data(BUCKET_ID)
-        self.mpdClient = MPD_Data()
-        self.mpdClient.connect()
+    def __init__(self) -> None:
+        self.aw_client = AWData(BUCKET_ID)
+        self.mpd_client = MPDData(MPD_HOST, MPD_PORT)
+        self.renderer = ReportRenderer()
 
-        self.awEvents = []
-        self.songs = []
+    def run(self) -> str:
+        time_range = resolve_time_range(PERIOD, START_DATE, END_DATE, TZ)
+        from config import _resolve_tz
 
-        self.songs_lookup = {}
+        tzinfo = _resolve_tz(TZ)
+        events = self.aw_client.get_events(start=time_range.start, end=time_range.end)
 
-    def collect_data(self):
-        self.awEvents = self.awClient.get_events()
-        self.songs = self.mpdClient.get_library()
+        with self.mpd_client as mpd:
+            library = mpd.get_library()
 
-    def match_tracks(self):
-        for song in self.songs:
-            title = song.get("title")
-            artist = song.get("artist")
+        library_index = build_library_index(library)
+        match_result = match_events(events, library_index)
+        recap = compute_recap(
+            match_result,
+            tzinfo=tzinfo,
+            min_play_seconds=MIN_PLAY_SECONDS,
+            top_n=TOP_N,
+        )
+        if GENERATE_WEB_REPORT:
+            web_path = WebReportRenderer(WEB_REPORT_DIR).render(recap, time_range)
+            print(f"Web report: {web_path}")
+        return self.renderer.render(recap, time_range)
 
-            if title and artist:
-                key = " ".join(f"{title} - {artist}".casefold().split())
-                self.songs_lookup[key] = song
 
-        for event in self.awEvents:
-            key = " ".join(event.get("title", "").casefold().split())
-
-            song = self.songs_lookup.get(key)
-
-            if song:
-                event["artist"] = song.get("artist")
-                event["album"] = song.get("album")
-                event["genre"] = song.get("genre")
-                event["file"] = song.get("file")
-
-    def aggregate(self, fields):
-        stats = defaultdict(lambda: {"duration": 0, "plays": 0})
-
-        for event in self.awEvents:
-            key = tuple(event.get(field) for field in fields)
-
-            if any(not value for value in key):
-                continue
-
-            stats[key]["duration"] += event["duration"].total_seconds()
-            stats[key]["plays"] += 1
-
-        return stats
-
-    def get_top(self, fields, limit=10):
-        stats = self.aggregate(fields)
-
-        return sorted(
-            stats.items(), key=lambda item: item[1]["duration"], reverse=True
-        )[:limit]
-
-    def generate_report(self, stats):
-        for index, (key, data) in enumerate(stats, start=1):
-            print(
-                f"{index}. {' - '.join(key)} | "
-                f"{data['duration'] / 3600:.2f} hours | "
-                f"{data['plays']} events"
-            )
-
-    def main(self):
-        self.collect_data()
-        self.match_tracks()
-
-        top_songs = self.get_top(["title", "artist"], limit=10)
-
-        self.generate_report(top_songs)
+def main() -> None:
+    recap = MusicRecap()
+    print(recap.run())
 
 
 if __name__ == "__main__":
-    music_recap = MusicRecap()
-    music_recap.main()
+    main()
